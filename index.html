@@ -546,10 +546,8 @@
 
     // =========================================================================
     // 1. FIREBASE CONFIGURATION
-    //    Replace the placeholder values below with your own Firebase Web App
-    //    config from Firebase Console -> Project Settings -> Your Apps.
     // =========================================================================
-   const USER_FIREBASE_CONFIG = {
+    const USER_FIREBASE_CONFIG = {
       apiKey: "AIzaSyCALDwvMbWq_CwkwcvK2J282HxK137A2kQ",
       authDomain: "rewardtracker-7eddc.firebaseapp.com",
       projectId: "rewardtracker-7eddc",
@@ -570,10 +568,15 @@
     } else if (USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY') {
       firebaseConfig = USER_FIREBASE_CONFIG;
     }
+
+    const appId =
+      typeof window.__app_id !== 'undefined' && window.__app_id
+        ? window.__app_id
+        : 'rewardtrack-v1';
+
     // =========================================================================
     // 2. APP STATE & DEFAULTS
     // =========================================================================
-
     const isCloudConfigured = Boolean(firebaseConfig);
     let firebaseApp = null;
     let auth = null;
@@ -1521,7 +1524,6 @@
       document.getElementById('config-warning-banner').classList.add('hidden');
     });
 
-
     // =========================================================================
     // 8. BOOTSTRAP FIREBASE & APP
     // =========================================================================
@@ -1559,4 +1561,3 @@
   </script>
 </body>
 </html>
-
