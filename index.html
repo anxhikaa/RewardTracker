@@ -573,6 +573,14 @@
     // =========================================================================
     // 2. APP STATE & DEFAULTS
     // =========================================================================
+
+    const isCloudConfigured = Boolean(firebaseConfig);
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubSettings = null;
+    let unsubLogs = null;
     const LOCAL_FALLBACK_KEY = 'rewardtrack_cloud_fallback_v1';
 
     const DEFAULT_SETTINGS = {
@@ -1512,6 +1520,7 @@
     document.getElementById('dismiss-config-banner').addEventListener('click', () => {
       document.getElementById('config-warning-banner').classList.add('hidden');
     });
+
 
     // =========================================================================
     // 8. BOOTSTRAP FIREBASE & APP
