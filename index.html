@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RewardTrack — Cloud Study & Reward Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0a0a0c',
+            card: '#141417',
+            borderSubtle: '#27272a',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0a0a0c;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-obsidian text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100%-2rem)] sm:w-auto"></div>
+
+  <!-- Firebase Config Setup Banner (shown only if firebaseConfig is placeholder) -->
+  <div id="config-warning-banner" class="hidden bg-amber-500/10 border-b border-amber-500/30 text-amber-200 text-xs px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <strong class="font-semibold">Cloud Sync Setup Needed:</strong>
+        Paste your own <code class="bg-amber-500/20 px-1.5 py-0.5 rounded font-mono">firebaseConfig</code> inside <code class="bg-amber-500/20 px-1.5 py-0.5 rounded font-mono">index.html</code> to enable Google/Email login & real-time cross-device sync on Vercel. Right now you can still use the app in <strong>Local Mode</strong>.
+      </div>
+      <button id="dismiss-config-banner" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-medium transition cursor-pointer whitespace-nowrap">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-borderSubtle bg-obsidian/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-emerald-500 to-sky-500 p-[1.5px] shadow-lg shadow-indigo-500/10 shrink-0">
+          <div class="w-full h-full rounded-[10.5px] bg-card flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">RewardTrack</h1>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+            <span id="sync-status-text" class="text-[11px] text-zinc-400">Initializing...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Actions: Rules pill, Auth, Settings -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div id="header-rules-pill" class="hidden xl:flex items-center gap-2 text-xs text-zinc-400 bg-card border border-borderSubtle rounded-full px-3 py-1.5">
+          <span class="text-emerald-400 font-medium" id="pill-study">1h = ₹10</span>
+          <span class="text-zinc-600">•</span>
+          <span class="text-indigo-400 font-medium" id="pill-dsa">2 DSA = ₹10</span>
+          <span class="text-zinc-600">•</span>
+          <span class="text-sky-400 font-medium" id="pill-video">2 Vid = 30m</span>
+        </div>
+
+        <!-- User Auth Area -->
+        <div id="auth-area" class="flex items-center gap-2">
+          <button id="open-auth-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+            </svg>
+            <span>Sign In</span>
+          </button>
+        </div>
+
+        <button id="open-settings-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card hover:bg-zinc-800 border border-borderSubtle text-xs sm:text-sm font-medium text-zinc-200 transition cursor-pointer" title="Rules & Data">
+          <svg class="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="hidden sm:inline">Rules & Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. Top Summary Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+      <!-- Allowance Balance Card -->
+      <div class="relative overflow-hidden rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6 shadow-sm">
+        <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Allowance Balance</span>
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold text-sm">₹</span>
+        </div>
+        <div id="allowance-balance" class="text-3xl sm:text-4xl font-extrabold text-emerald-400 tabular-nums tracking-tight">₹0.00</div>
+        <div class="mt-3 pt-3 border-t border-borderSubtle/80 flex items-center justify-between text-xs text-zinc-400 tabular-nums">
+          <span>Earned: <strong id="allowance-earned" class="text-emerald-300 font-semibold">₹0.00</strong></span>
+          <span>Spent: <strong id="allowance-spent" class="text-rose-400 font-semibold">₹0.00</strong></span>
+        </div>
+      </div>
+
+      <!-- Free Time Balance Card -->
+      <div class="relative overflow-hidden rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6 shadow-sm">
+        <div class="absolute top-0 right-0 w-32 h-32 bg-sky-500/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Free Time Balance</span>
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <div id="freetime-balance" class="text-3xl sm:text-4xl font-extrabold text-sky-400 tabular-nums tracking-tight">0 mins</div>
+        <div class="mt-3 pt-3 border-t border-borderSubtle/80 flex items-center justify-between text-xs text-zinc-400 tabular-nums">
+          <span>Earned: <strong id="freetime-earned" class="text-sky-300 font-semibold">0m</strong></span>
+          <span>Used: <strong id="freetime-used" class="text-rose-400 font-semibold">0m</strong></span>
+        </div>
+      </div>
+
+      <!-- Today's Stats Card -->
+      <div class="relative overflow-hidden rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6 shadow-sm">
+        <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Today's Progress</span>
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="rounded-xl bg-obsidian/70 border border-borderSubtle/70 p-2.5 text-center">
+            <div id="today-study" class="text-lg sm:text-xl font-bold text-indigo-400 tabular-nums">0m</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">Studied</div>
+          </div>
+          <div class="rounded-xl bg-obsidian/70 border border-borderSubtle/70 p-2.5 text-center">
+            <div id="today-videos" class="text-lg sm:text-xl font-bold text-sky-400 tabular-nums">0</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">Videos</div>
+          </div>
+          <div class="rounded-xl bg-obsidian/70 border border-borderSubtle/70 p-2.5 text-center">
+            <div id="today-dsa" class="text-lg sm:text-xl font-bold text-emerald-400 tabular-nums">0</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">DSA Qs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Interactive Study Timer & Quick Log Panel -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Live Study Timer (Left, 6 cols) -->
+      <div class="lg:col-span-6 rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-indigo-500" id="study-status-dot"></span>
+                Study Timer
+              </h2>
+              <p class="text-xs text-zinc-400 mt-0.5" id="study-rate-label">Earning ₹10 / 60 mins (Pro-rata)</p>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-500 block">Accrued</span>
+              <span id="study-live-earned" class="text-sm font-bold text-emerald-400 font-mono tabular-nums">+₹0.00</span>
+            </div>
+          </div>
+
+          <div class="my-4 py-6 px-4 rounded-2xl bg-obsidian border border-borderSubtle text-center">
+            <div id="study-timer-display" class="text-4xl sm:text-5xl font-mono font-bold tracking-wider text-white tabular-nums">00:00:00</div>
+          </div>
+
+          <!-- Timer Controls -->
+          <div class="grid grid-cols-3 gap-2.5 mb-3">
+            <button id="study-start-pause-btn" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+              <span>Start</span>
+            </button>
+            <button id="study-reset-btn" class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-sm transition cursor-pointer border border-borderSubtle">
+              Reset
+            </button>
+            <button id="study-finish-btn" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+              Finish & Log
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual Study Add -->
+        <div class="pt-4 mt-2 border-t border-borderSubtle/80">
+          <p class="text-xs font-medium text-zinc-400 mb-2">Forgot the timer? Quick add study time:</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-quick-study="30" class="quick-study-btn px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-indigo-600/20 hover:text-indigo-300 border border-borderSubtle text-xs font-medium text-zinc-200 transition cursor-pointer">+30m</button>
+            <button data-quick-study="60" class="quick-study-btn px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-indigo-600/20 hover:text-indigo-300 border border-borderSubtle text-xs font-medium text-zinc-200 transition cursor-pointer">+60m</button>
+            <div class="flex-1 flex items-center gap-2 min-w-[160px]">
+              <input id="manual-study-mins" type="number" min="1" placeholder="Mins" class="w-full px-3 py-1.5 rounded-lg bg-obsidian border border-borderSubtle text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+              <button id="manual-study-add-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition cursor-pointer whitespace-nowrap">Add</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Videos & DSA Loggers (6 cols) -->
+      <div class="lg:col-span-6 grid grid-cols-1 gap-5">
+        <!-- Videos Watched Logger -->
+        <div class="rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">Videos Watched</h2>
+              <p class="text-xs text-zinc-400 mt-0.5" id="video-rate-label">2 videos = 30 mins free time (+15m each)</p>
+            </div>
+            <span id="video-block-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 tabular-nums">0 / 2 toward next block</span>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-obsidian border border-borderSubtle overflow-hidden mb-4">
+            <div id="video-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <button id="add-video-1-btn" class="sm:w-auto px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-2 shrink-0">
+              <span>+1 Video</span>
+              <span id="add-video-reward-tag" class="text-xs bg-sky-700/60 px-1.5 py-0.5 rounded-md">+15m</span>
+            </button>
+            <input id="video-note-input" type="text" placeholder="Optional title/topic..." class="flex-1 px-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500" />
+            <div class="flex items-center gap-2">
+              <input id="video-custom-qty" type="number" min="1" value="1" class="w-16 px-2.5 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-center text-white focus:outline-none focus:border-sky-500" />
+              <button id="add-video-custom-btn" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-xs font-semibold text-zinc-200 transition cursor-pointer">Log</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- DSA Questions Logger -->
+        <div class="rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">DSA Questions</h2>
+              <p class="text-xs text-zinc-400 mt-0.5" id="dsa-rate-label">2 DSA questions = ₹10 (+₹5 each)</p>
+            </div>
+            <span id="dsa-block-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 tabular-nums">0 / 2 toward next block</span>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-obsidian border border-borderSubtle overflow-hidden mb-4">
+            <div id="dsa-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <button id="add-dsa-1-btn" class="sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-2 shrink-0">
+              <span>+1 DSA Q</span>
+              <span id="add-dsa-reward-tag" class="text-xs bg-indigo-700/60 px-1.5 py-0.5 rounded-md">+₹5</span>
+            </button>
+            <input id="dsa-note-input" type="text" placeholder="Optional problem name/topic..." class="flex-1 px-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+            <div class="flex items-center gap-2">
+              <input id="dsa-custom-qty" type="number" min="1" value="1" class="w-16 px-2.5 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-center text-white focus:outline-none focus:border-indigo-500" />
+              <button id="add-dsa-custom-btn" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-xs font-semibold text-zinc-200 transition cursor-pointer">Log</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Spend / Redeem Rewards Panel -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Spend Money Card -->
+      <div class="rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Spend Money (₹)</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Deduct from your earned allowance</p>
+          </div>
+          <span class="text-xs font-mono text-zinc-400">Avail: <strong id="spend-avail-money" class="text-emerald-400">₹0.00</strong></span>
+        </div>
+
+        <form id="spend-money-form" class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative sm:w-32">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">₹</span>
+            <input id="spend-money-amount" type="number" step="0.5" min="0.5" placeholder="Amount" required class="w-full pl-7 pr-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500" />
+          </div>
+          <input id="spend-money-note" type="text" placeholder="What for? (e.g., Coffee, Snack)" class="flex-1 px-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500" />
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white font-semibold text-sm transition cursor-pointer shrink-0">
+            Deduct ₹
+          </button>
+        </form>
+        <p id="spend-money-warning" class="text-xs text-amber-400 mt-2 hidden">⚠ Warning: This will make your allowance balance negative.</p>
+      </div>
+
+      <!-- Use Free Time Card + Countdown Timer -->
+      <div class="rounded-2xl bg-card border border-borderSubtle p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Use Free Time (mins)</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Quick deduct or burn time live</p>
+          </div>
+          <span class="text-xs font-mono text-zinc-400">Avail: <strong id="spend-avail-time" class="text-sky-400">0m</strong></span>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-3">
+          <button data-quick-spend-time="15" class="quick-spend-time-btn px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-sky-600/20 hover:text-sky-300 border border-borderSubtle text-xs font-medium text-zinc-200 transition cursor-pointer">-15m</button>
+          <button data-quick-spend-time="30" class="quick-spend-time-btn px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-sky-600/20 hover:text-sky-300 border border-borderSubtle text-xs font-medium text-zinc-200 transition cursor-pointer">-30m</button>
+          <button data-quick-spend-time="60" class="quick-spend-time-btn px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-sky-600/20 hover:text-sky-300 border border-borderSubtle text-xs font-medium text-zinc-200 transition cursor-pointer">-60m</button>
+        </div>
+
+        <form id="spend-time-form" class="flex flex-col sm:flex-row gap-2.5 mb-4">
+          <input id="spend-time-mins" type="number" min="1" placeholder="Mins" required class="sm:w-24 px-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500" />
+          <input id="spend-time-note" type="text" placeholder="Activity (e.g., Gaming, YouTube)" class="flex-1 px-3 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500" />
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/30 text-sky-300 font-semibold text-sm transition cursor-pointer shrink-0">
+            Deduct
+          </button>
+        </form>
+
+        <!-- Free Time Countdown Timer -->
+        <div class="pt-3 border-t border-borderSubtle/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-medium text-zinc-400">Live Burn:</span>
+            <span id="freetime-countdown-display" class="font-mono text-lg font-bold text-sky-400 tabular-nums">00:00</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="countdown-mins-input" type="number" min="1" value="15" class="w-16 px-2 py-1.5 rounded-lg bg-obsidian border border-borderSubtle text-xs text-center text-white focus:outline-none focus:border-sky-500" />
+            <button id="countdown-start-stop-btn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition cursor-pointer">Start Burn</button>
+            <button id="countdown-reset-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-zinc-300 text-xs transition cursor-pointer">Stop</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Activity Log / History Table -->
+    <section class="rounded-2xl bg-card border border-borderSubtle overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-borderSubtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">Activity Log</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Delete any entry to undo and automatically recalculate balances across devices.</p>
+        </div>
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-obsidian border border-borderSubtle self-start sm:self-auto">
+          <button data-filter="all" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-white transition cursor-pointer">All</button>
+          <button data-filter="earned" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 transition cursor-pointer">Earned</button>
+          <button data-filter="spent" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 transition cursor-pointer">Spent</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-borderSubtle text-[11px] font-semibold uppercase tracking-wider text-zinc-500 bg-obsidian/40">
+              <th class="py-3 px-5">Category</th>
+              <th class="py-3 px-4">Details</th>
+              <th class="py-3 px-4">Time</th>
+              <th class="py-3 px-4 text-right">Impact</th>
+              <th class="py-3 px-5 text-right w-20">Undo</th>
+            </tr>
+          </thead>
+          <tbody id="activity-log-body" class="divide-y divide-borderSubtle/60 text-sm"></tbody>
+        </table>
+      </div>
+      <div id="empty-log-state" class="py-12 text-center text-zinc-500 text-sm hidden">
+        No activity recorded yet. Start studying, log a video, or solve a DSA question to begin!
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 5. Authentication Modal (Google / Email / Guest) -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-card border border-borderSubtle shadow-2xl overflow-hidden animate-fade-in">
+      <div class="p-5 border-b border-borderSubtle flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Sync Across Devices</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Sign in to save your challenge in the cloud.</p>
+        </div>
+        <button id="close-auth-btn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <button id="google-signin-btn" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm flex items-center justify-center gap-2.5 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-borderSubtle"></div>
+          <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-zinc-500">or with email</span>
+          <div class="flex-grow border-t border-borderSubtle"></div>
+        </div>
+
+        <form id="email-auth-form" class="space-y-3">
+          <input id="auth-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+          <input id="auth-password" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="submit" id="email-signin-btn" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition cursor-pointer">
+              Sign In
+            </button>
+            <button type="button" id="email-signup-btn" class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-zinc-200 text-sm font-semibold transition cursor-pointer">
+              Create Account
+            </button>
+          </div>
+        </form>
+
+        <button id="anon-signin-btn" class="w-full py-2 px-3 rounded-xl bg-transparent hover:bg-zinc-800/60 border border-borderSubtle text-zinc-400 hover:text-zinc-200 text-xs font-medium transition cursor-pointer">
+          Continue as Guest (Anonymous)
+        </button>
+
+        <p id="auth-error-msg" class="text-xs text-rose-400 hidden text-center"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Settings / Rules Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-card border border-borderSubtle shadow-2xl overflow-hidden animate-fade-in">
+      <div class="p-5 border-b border-borderSubtle flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Challenge Rules & Data</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Customize your rates or back up your progress.</p>
+        </div>
+        <button id="close-settings-btn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <form id="settings-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">₹ per 1 hour (60m) Study</label>
+              <input id="setting-study-rate" type="number" step="0.5" min="0" required class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Study Calculation Mode</label>
+              <select id="setting-study-mode" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="prorata">Exact Pro-rata (per minute)</option>
+                <option value="fullhours">Completed Full Hours Only</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">₹ per 2 DSA Questions</label>
+              <input id="setting-dsa-rate" type="number" step="0.5" min="0" required class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Free Mins per 2 Videos</label>
+              <input id="setting-video-rate" type="number" step="1" min="0" required class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderSubtle text-sm text-white focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition cursor-pointer">
+              Save Rules
+            </button>
+          </div>
+        </form>
+
+        <div class="border-t border-borderSubtle pt-5">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">Backup & Data Controls</h4>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="export-data-btn" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-xs font-semibold text-zinc-200 transition cursor-pointer">
+              Export JSON
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-borderSubtle text-xs font-semibold text-zinc-200 transition cursor-pointer">
+              Import JSON
+              <input id="import-data-input" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="reset-all-data-btn" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-400 transition cursor-pointer ml-auto">
+              Reset All Data
+            </button>
+          </div>
+          <p id="reset-confirm-hint" class="text-[11px] text-rose-400 mt-2 hidden">Click "Reset All Data" again within 4 seconds to permanently wipe all logs and balances.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase v10 Modular SDK & App Logic -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInAnonymously,
+      signOut,
+      onAuthStateChanged,
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot,
+      collection,
+      addDoc,
+      deleteDoc,
+      getDocs,
+      writeBatch,
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION
+    //    Replace the placeholder values below with your own Firebase Web App
+    //    config from Firebase Console -> Project Settings -> Your Apps.
+    // =========================================================================
+   const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCALDwvMbWq_CwkwcvK2J282HxK137A2kQ",
+      authDomain: "rewardtracker-7eddc.firebaseapp.com",
+      projectId: "rewardtracker-7eddc",
+      storageBucket: "rewardtracker-7eddc.firebasestorage.app",
+      messagingSenderId: "543771668842",
+      appId: "1:543771668842:web:0f3cacd05517616887b513",
+      measurementId: "G-FF7WR3C98W"
+    };
+
+    // Detect whether the environment injected a config or if user has replaced placeholders
+    let firebaseConfig = null;
+    if (typeof window.__firebase_config !== 'undefined' && window.__firebase_config) {
+      try {
+        firebaseConfig = JSON.parse(window.__firebase_config);
+      } catch (e) {
+        console.warn('Invalid injected __firebase_config');
+      }
+    } else if (USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY') {
+      firebaseConfig = USER_FIREBASE_CONFIG;
+    }
+    // =========================================================================
+    // 2. APP STATE & DEFAULTS
+    // =========================================================================
+    const LOCAL_FALLBACK_KEY = 'rewardtrack_cloud_fallback_v1';
+
+    const DEFAULT_SETTINGS = {
+      rupeesPerHourStudy: 10,
+      studyMode: 'prorata', // 'prorata' | 'fullhours'
+      rupeesPer2DSA: 10,
+      minsPer2Videos: 30,
+      studyTimer: {
+        isRunning: false,
+        elapsedSeconds: 0,
+        lastStartTs: null,
+      },
+      countdownTimer: {
+        isRunning: false,
+        remainingSeconds: 0,
+        targetEndTs: null,
+        initialMinutes: 0,
+      },
+    };
+
+    let state = {
+      settings: structuredClone(DEFAULT_SETTINGS),
+      logs: [],
+    };
+
+    let currentFilter = 'all';
+    let studyInterval = null;
+    let countdownInterval = null;
+    let resetConfirmTimeout = null;
+    let awaitingResetConfirm = false;
+
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-status-text');
+      const map = {
+        synced: { dot: 'bg-emerald-400', text: 'Cloud Synced' },
+        saving: { dot: 'bg-amber-400 animate-pulse', text: 'Saving...' },
+        offline: { dot: 'bg-rose-400', text: 'Offline / Error' },
+        local: { dot: 'bg-sky-400', text: 'Local Mode' },
+        signedout: { dot: 'bg-zinc-500', text: 'Not Signed In' },
+      };
+      const cfg = map[status] || map.local;
+      dot.className = `w-1.5 h-1.5 rounded-full ${cfg.dot}`;
+      text.textContent = label || cfg.text;
+    }
+
+    function saveLocalFallback() {
+      try {
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_FALLBACK_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          state.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(parsed.settings || {}) };
+          state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+        }
+      } catch (e) {}
+    }
+
+    // Firestore Path Helpers
+    function getUserConfigDocRef(uid) {
+      return doc(db, 'artifacts', appId, 'users', uid, 'meta', 'config');
+    }
+    function getUserLogsColRef(uid) {
+      return collection(db, 'artifacts', appId, 'users', uid, 'logs');
+    }
+
+    // =========================================================================
+    // 3. CLOUD SYNC OPERATIONS
+    // =========================================================================
+    async function persistSettingsToCloud() {
+      saveLocalFallback();
+      if (!currentUser || !db) return;
+      setSyncStatus('saving');
+      try {
+        await setDoc(getUserConfigDocRef(currentUser.uid), state.settings, { merge: true });
+        setSyncStatus('synced');
+      } catch (err) {
+        console.error('Error saving settings:', err);
+        setSyncStatus('offline', 'Sync error');
+      }
+    }
+
+    async function addLogToCloud(entry) {
+      const logObj = {
+        ...entry,
+        timestamp: entry.timestamp || new Date().toISOString(),
+      };
+      if (!currentUser || !db) {
+        logObj.id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        state.logs.unshift(logObj);
+        saveLocalFallback();
+        render();
+        return;
+      }
+      setSyncStatus('saving');
+      try {
+        await addDoc(getUserLogsColRef(currentUser.uid), logObj);
+        setSyncStatus('synced');
+      } catch (err) {
+        console.error('Error adding log:', err);
+        setSyncStatus('offline', 'Failed to save log');
+        showToast('Could not save to cloud. Check Firestore rules.', 'danger');
+      }
+    }
+
+    window.deleteLog = async function (id) {
+      if (!currentUser || !db) {
+        state.logs = state.logs.filter((l) => l.id !== id);
+        saveLocalFallback();
+        render();
+        showToast('Entry removed and balances recalculated.', 'info');
+        return;
+      }
+      setSyncStatus('saving');
+      try {
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'logs', id));
+        setSyncStatus('synced');
+        showToast('Entry deleted & synced across devices.', 'info');
+      } catch (err) {
+        console.error('Error deleting log:', err);
+        setSyncStatus('offline', 'Delete failed');
+        showToast('Could not delete entry from cloud.', 'danger');
+      }
+    };
+
+    function subscribeToUserData(uid) {
+      unsubscribeFromUserData();
+      setSyncStatus('saving', 'Syncing...');
+
+      // Subscribe to Settings & Timers
+      unsubSettings = onSnapshot(
+        getUserConfigDocRef(uid),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            state.settings = {
+              ...structuredClone(DEFAULT_SETTINGS),
+              ...data,
+              studyTimer: { ...DEFAULT_SETTINGS.studyTimer, ...(data.studyTimer || {}) },
+              countdownTimer: { ...DEFAULT_SETTINGS.countdownTimer, ...(data.countdownTimer || {}) },
+            };
+          } else {
+            // Seed default config on first login
+            setDoc(getUserConfigDocRef(uid), state.settings, { merge: true }).catch(() => {});
+          }
+          saveLocalFallback();
+          render();
+          if (state.settings.studyTimer.isRunning) startStudyInterval();
+          if (state.settings.countdownTimer.isRunning) startCountdownInterval();
+          setSyncStatus('synced');
+        },
+        (err) => {
+          console.error('Settings snapshot error:', err);
+          setSyncStatus('offline', 'Sync error');
+        }
+      );
+
+      // Subscribe to Logs (sorted client-side by timestamp desc)
+      unsubLogs = onSnapshot(
+        getUserLogsColRef(uid),
+        (snap) => {
+          const items = [];
+          snap.forEach((docSnap) => {
+            items.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          items.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+          state.logs = items;
+          saveLocalFallback();
+          render();
+          setSyncStatus('synced');
+        },
+        (err) => {
+          console.error('Logs snapshot error:', err);
+          setSyncStatus('offline', 'Sync error');
+        }
+      );
+    }
+
+    function unsubscribeFromUserData() {
+      if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+      if (unsubLogs) { unsubLogs(); unsubLogs = null; }
+    }
+
+    // =========================================================================
+    // 4. HELPER FUNCTIONS
+    // =========================================================================
+    function formatMoney(num) {
+      const val = Number(num) || 0;
+      const sign = val < 0 ? '-' : '';
+      return `${sign}₹${Math.abs(val).toFixed(2).replace(/\.00$/, '')}`;
+    }
+
+    function formatMins(mins) {
+      const total = Math.round(Number(mins) || 0);
+      const sign = total < 0 ? '-' : '';
+      const abs = Math.abs(total);
+      if (abs < 60) return `${sign}${abs} mins`;
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return m === 0 ? `${sign}${h}h` : `${sign}${h}h ${m}m`;
+    }
+
+    function formatMinsShort(mins) {
+      const total = Math.round(Number(mins) || 0);
+      const sign = total < 0 ? '-' : '';
+      const abs = Math.abs(total);
+      if (abs < 60) return `${sign}${abs}m`;
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return m === 0 ? `${sign}${h}h` : `${sign}${h}h ${m}m`;
+    }
+
+    function formatHMS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function formatMS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function isToday(isoString) {
+      const d = new Date(isoString);
+      const now = new Date();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    }
+
+    function formatTimestamp(isoString) {
+      const d = new Date(isoString);
+      const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (isToday(isoString)) return `Today, ${timeStr}`;
+      return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${timeStr}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300',
+        info: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+        warn: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+        danger: 'bg-rose-500/15 border-rose-500/30 text-rose-300',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-xs font-medium animate-fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function calculateStudyReward(minutes) {
+      const rate = Number(state.settings.rupeesPerHourStudy) || 0;
+      if (state.settings.studyMode === 'fullhours') {
+        return Math.floor(minutes / 60) * rate;
+      }
+      return (minutes / 60) * rate;
+    }
+
+    function getLiveStudySeconds() {
+      const t = state.settings.studyTimer || DEFAULT_SETTINGS.studyTimer;
+      let total = Number(t.elapsedSeconds) || 0;
+      if (t.isRunning && t.lastStartTs) {
+        total += (Date.now() - Number(t.lastStartTs)) / 1000;
+      }
+      return total;
+    }
+
+    function getLiveCountdownSeconds() {
+      const t = state.settings.countdownTimer || DEFAULT_SETTINGS.countdownTimer;
+      if (t.isRunning && t.targetEndTs) {
+        return Math.max(0, (Number(t.targetEndTs) - Date.now()) / 1000);
+      }
+      return Number(t.remainingSeconds) || 0;
+    }
+
+    // =========================================================================
+    // 5. CALCULATIONS & UI RENDERING
+    // =========================================================================
+    function computeTotals() {
+      let moneyEarned = 0, moneySpent = 0;
+      let timeEarned = 0, timeUsed = 0;
+      let totalVideos = 0, totalDSA = 0;
+      let todayStudyMins = 0, todayVideos = 0, todayDSA = 0;
+
+      for (const log of state.logs) {
+        const amt = Number(log.amount) || 0;
+        const qty = Number(log.qty) || 0;
+        const today = isToday(log.timestamp);
+
+        if (log.type === 'study') {
+          moneyEarned += amt;
+          if (today) todayStudyMins += qty;
+        } else if (log.type === 'dsa') {
+          moneyEarned += amt;
+          totalDSA += qty;
+          if (today) todayDSA += qty;
+        } else if (log.type === 'video') {
+          timeEarned += amt;
+          totalVideos += qty;
+          if (today) todayVideos += qty;
+        } else if (log.type === 'spend_money') {
+          moneySpent += amt;
+        } else if (log.type === 'spend_time') {
+          timeUsed += amt;
+        }
+      }
+
+      return {
+        moneyEarned,
+        moneySpent,
+        moneyBalance: moneyEarned - moneySpent,
+        timeEarned,
+        timeUsed,
+        timeBalance: timeEarned - timeUsed,
+        totalVideos,
+        totalDSA,
+        todayStudyMins,
+        todayVideos,
+        todayDSA,
+      };
+    }
+
+    function renderAuthArea(user) {
+      const area = document.getElementById('auth-area');
+      if (!user) {
+        area.innerHTML = `
+          <button id="open-auth-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+            </svg>
+            <span>Sign In</span>
+          </button>
+        `;
+        document.getElementById('open-auth-btn').addEventListener('click', openAuthModal);
+        return;
+      }
+
+      const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'Guest');
+      const initial = displayName.charAt(0).toUpperCase();
+      area.innerHTML = `
+        <div class="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-xl bg-card border border-borderSubtle">
+          ${user.photoURL
+            ? `<img src="${escapeHtml(user.photoURL)}" alt="" class="w-6 h-6 rounded-lg object-cover" onerror="this.style.display='none'" />`
+            : `<span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-bold flex items-center justify-center">${escapeHtml(initial)}</span>`
+          }
+          <span class="hidden sm:inline text-xs font-medium text-zinc-200 max-w-[110px] truncate">${escapeHtml(displayName)}</span>
+          <button id="signout-btn" class="text-[11px] font-medium text-zinc-400 hover:text-rose-400 transition cursor-pointer pl-1 border-l border-borderSubtle">Out</button>
+        </div>
+      `;
+      document.getElementById('signout-btn').addEventListener('click', async () => {
+        if (!auth) return;
+        await signOut(auth);
+        showToast('Signed out.', 'info');
+      });
+    }
+
+    function render() {
+      const totals = computeTotals();
+      const s = state.settings;
+
+      document.getElementById('pill-study').textContent = `1h = ₹${s.rupeesPerHourStudy}`;
+      document.getElementById('pill-dsa').textContent = `2 DSA = ₹${s.rupeesPer2DSA}`;
+      document.getElementById('pill-video').textContent = `2 Vid = ${s.minsPer2Videos}m`;
+
+      const modeText = s.studyMode === 'prorata' ? 'Pro-rata' : 'Full hours only';
+      document.getElementById('study-rate-label').textContent = `Earning ₹${s.rupeesPerHourStudy} / 60 mins (${modeText})`;
+      document.getElementById('video-rate-label').textContent = `2 videos = ${s.minsPer2Videos} mins free time (+${s.minsPer2Videos / 2}m each)`;
+      document.getElementById('dsa-rate-label').textContent = `2 DSA questions = ₹${s.rupeesPer2DSA} (+₹${s.rupeesPer2DSA / 2} each)`;
+      document.getElementById('add-video-reward-tag').textContent = `+${s.minsPer2Videos / 2}m`;
+      document.getElementById('add-dsa-reward-tag').textContent = `+₹${s.rupeesPer2DSA / 2}`;
+
+      const allowanceEl = document.getElementById('allowance-balance');
+      allowanceEl.textContent = formatMoney(totals.moneyBalance);
+      allowanceEl.className = `text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight ${totals.moneyBalance < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      document.getElementById('allowance-earned').textContent = formatMoney(totals.moneyEarned);
+      document.getElementById('allowance-spent').textContent = formatMoney(totals.moneySpent);
+
+      const freeTimeEl = document.getElementById('freetime-balance');
+      freeTimeEl.textContent = formatMins(totals.timeBalance);
+      freeTimeEl.className = `text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight ${totals.timeBalance < 0 ? 'text-rose-400' : 'text-sky-400'}`;
+      document.getElementById('freetime-earned').textContent = formatMinsShort(totals.timeEarned);
+      document.getElementById('freetime-used').textContent = formatMinsShort(totals.timeUsed);
+
+      document.getElementById('today-study').textContent = formatMinsShort(totals.todayStudyMins);
+      document.getElementById('today-videos').textContent = totals.todayVideos;
+      document.getElementById('today-dsa').textContent = totals.todayDSA;
+
+      document.getElementById('spend-avail-money').textContent = formatMoney(totals.moneyBalance);
+      document.getElementById('spend-avail-time').textContent = formatMinsShort(totals.timeBalance);
+
+      const vidMod = totals.totalVideos % 2;
+      document.getElementById('video-block-badge').textContent = `${vidMod} / 2 toward next block`;
+      document.getElementById('video-progress-bar').style.width = `${(vidMod / 2) * 100}%`;
+
+      const dsaMod = totals.totalDSA % 2;
+      document.getElementById('dsa-block-badge').textContent = `${dsaMod} / 2 toward next block`;
+      document.getElementById('dsa-progress-bar').style.width = `${(dsaMod / 2) * 100}%`;
+
+      renderLogs();
+      updateStudyTimerUI();
+      updateCountdownTimerUI();
+    }
+
+    function renderLogs() {
+      const tbody = document.getElementById('activity-log-body');
+      const emptyState = document.getElementById('empty-log-state');
+
+      const filtered = state.logs.filter((log) => {
+        if (currentFilter === 'earned') return log.type === 'study' || log.type === 'dsa' || log.type === 'video';
+        if (currentFilter === 'spent') return log.type === 'spend_money' || log.type === 'spend_time';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      const badgeMap = {
+        study: { label: 'Study', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
+        dsa: { label: 'DSA', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+        video: { label: 'Video', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+        spend_money: { label: 'Spent ₹', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+        spend_time: { label: 'Used Time', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+      };
+
+      tbody.innerHTML = filtered
+        .map((log) => {
+          const b = badgeMap[log.type] || { label: log.type, cls: 'bg-zinc-800 text-zinc-300 border-zinc-700' };
+          let impactHtml = '';
+          if (log.type === 'study' || log.type === 'dsa') {
+            impactHtml = `<span class="font-mono font-semibold text-emerald-400">+${formatMoney(log.amount)}</span>`;
+          } else if (log.type === 'video') {
+            impactHtml = `<span class="font-mono font-semibold text-sky-400">+${formatMinsShort(log.amount)}</span>`;
+          } else if (log.type === 'spend_money') {
+            impactHtml = `<span class="font-mono font-semibold text-rose-400">-${formatMoney(log.amount)}</span>`;
+          } else if (log.type === 'spend_time') {
+            impactHtml = `<span class="font-mono font-semibold text-rose-400">-${formatMinsShort(log.amount)}</span>`;
+          }
+
+          return `
+            <tr class="hover:bg-zinc-800/30 transition">
+              <td class="py-3 px-5 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${b.cls}">${b.label}</span>
+              </td>
+              <td class="py-3 px-4 text-zinc-200 max-w-xs truncate" title="${escapeHtml(log.note || '')}">${escapeHtml(log.note || '—')}</td>
+              <td class="py-3 px-4 text-xs text-zinc-400 whitespace-nowrap">${formatTimestamp(log.timestamp)}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">${impactHtml}</td>
+              <td class="py-3 px-5 text-right whitespace-nowrap">
+                <button onclick="deleteLog('${log.id}')" class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Undo / Delete">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 6. TIMERS & LOGGERS
+    // =========================================================================
+    function updateStudyTimerUI() {
+      const secs = getLiveStudySeconds();
+      document.getElementById('study-timer-display').textContent = formatHMS(secs);
+      document.getElementById('study-live-earned').textContent = `+${formatMoney(calculateStudyReward(secs / 60))}`;
+
+      const btn = document.getElementById('study-start-pause-btn');
+      const dot = document.getElementById('study-status-dot');
+      const finishBtn = document.getElementById('study-finish-btn');
+
+      if (state.settings.studyTimer.isRunning) {
+        btn.innerHTML = '<span>Pause</span>';
+        btn.className = 'py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        btn.innerHTML = `<span>${secs > 0 ? 'Resume' : 'Start'}</span>`;
+        btn.className = 'py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500';
+      }
+      finishBtn.disabled = secs < 6;
+    }
+
+    function startStudyInterval() {
+      if (studyInterval) clearInterval(studyInterval);
+      studyInterval = setInterval(updateStudyTimerUI, 500);
+    }
+
+    document.getElementById('study-start-pause-btn').addEventListener('click', () => {
+      const t = state.settings.studyTimer;
+      if (t.isRunning) {
+        t.elapsedSeconds = getLiveStudySeconds();
+        t.isRunning = false;
+        t.lastStartTs = null;
+      } else {
+        t.isRunning = true;
+        t.lastStartTs = Date.now();
+        startStudyInterval();
+      }
+      persistSettingsToCloud();
+      updateStudyTimerUI();
+    });
+
+    document.getElementById('study-reset-btn').addEventListener('click', () => {
+      state.settings.studyTimer = { isRunning: false, elapsedSeconds: 0, lastStartTs: null };
+      persistSettingsToCloud();
+      updateStudyTimerUI();
+    });
+
+    document.getElementById('study-finish-btn').addEventListener('click', async () => {
+      const totalSecs = getLiveStudySeconds();
+      const mins = Math.max(1, Math.round(totalSecs / 60));
+      const reward = calculateStudyReward(totalSecs / 60);
+
+      state.settings.studyTimer = { isRunning: false, elapsedSeconds: 0, lastStartTs: null };
+      await persistSettingsToCloud();
+      await addLogToCloud({
+        type: 'study',
+        amount: reward,
+        currency: 'money',
+        qty: mins,
+        note: `Study session (${formatMinsShort(mins)})`,
+      });
+      showToast(`Logged ${formatMinsShort(mins)} study → +${formatMoney(reward)}!`, 'success');
+    });
+
+    document.querySelectorAll('.quick-study-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const mins = Number(btn.dataset.quickStudy);
+        const reward = calculateStudyReward(mins);
+        await addLogToCloud({
+          type: 'study',
+          amount: reward,
+          currency: 'money',
+          qty: mins,
+          note: `Quick study log (${formatMinsShort(mins)})`,
+        });
+        showToast(`Logged ${formatMinsShort(mins)} study → +${formatMoney(reward)}!`, 'success');
+      });
+    });
+
+    document.getElementById('manual-study-add-btn').addEventListener('click', async () => {
+      const input = document.getElementById('manual-study-mins');
+      const mins = Number(input.value);
+      if (!mins || mins <= 0) return;
+      const reward = calculateStudyReward(mins);
+      await addLogToCloud({
+        type: 'study',
+        amount: reward,
+        currency: 'money',
+        qty: mins,
+        note: `Manual study (${formatMinsShort(mins)})`,
+      });
+      input.value = '';
+      showToast(`Logged ${formatMinsShort(mins)} study → +${formatMoney(reward)}!`, 'success');
+    });
+
+    async function logVideos(qty, note) {
+      const count = Math.max(1, Math.floor(Number(qty) || 1));
+      const rewardMins = (count / 2) * state.settings.minsPer2Videos;
+      await addLogToCloud({
+        type: 'video',
+        amount: rewardMins,
+        currency: 'time',
+        qty: count,
+        note: note || `Watched ${count} video${count > 1 ? 's' : ''}`,
+      });
+      showToast(`Logged ${count} video${count > 1 ? 's' : ''} → +${formatMinsShort(rewardMins)} free time!`, 'info');
+    }
+
+    document.getElementById('add-video-1-btn').addEventListener('click', () => {
+      const noteInput = document.getElementById('video-note-input');
+      logVideos(1, noteInput.value.trim());
+      noteInput.value = '';
+    });
+
+    document.getElementById('add-video-custom-btn').addEventListener('click', () => {
+      const qtyInput = document.getElementById('video-custom-qty');
+      const noteInput = document.getElementById('video-note-input');
+      logVideos(qtyInput.value, noteInput.value.trim());
+      qtyInput.value = 1;
+      noteInput.value = '';
+    });
+
+    async function logDSA(qty, note) {
+      const count = Math.max(1, Math.floor(Number(qty) || 1));
+      const rewardMoney = (count / 2) * state.settings.rupeesPer2DSA;
+      await addLogToCloud({
+        type: 'dsa',
+        amount: rewardMoney,
+        currency: 'money',
+        qty: count,
+        note: note || `Solved ${count} DSA question${count > 1 ? 's' : ''}`,
+      });
+      showToast(`Logged ${count} DSA Q${count > 1 ? 's' : ''} → +${formatMoney(rewardMoney)}!`, 'success');
+    }
+
+    document.getElementById('add-dsa-1-btn').addEventListener('click', () => {
+      const noteInput = document.getElementById('dsa-note-input');
+      logDSA(1, noteInput.value.trim());
+      noteInput.value = '';
+    });
+
+    document.getElementById('add-dsa-custom-btn').addEventListener('click', () => {
+      const qtyInput = document.getElementById('dsa-custom-qty');
+      const noteInput = document.getElementById('dsa-note-input');
+      logDSA(qtyInput.value, noteInput.value.trim());
+      qtyInput.value = 1;
+      noteInput.value = '';
+    });
+
+    // Spend Money & Use Free Time
+    document.getElementById('spend-money-amount').addEventListener('input', (e) => {
+      const amt = Number(e.target.value) || 0;
+      const { moneyBalance } = computeTotals();
+      document.getElementById('spend-money-warning').classList.toggle('hidden', !(amt > moneyBalance && amt > 0));
+    });
+
+    document.getElementById('spend-money-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const amtInput = document.getElementById('spend-money-amount');
+      const noteInput = document.getElementById('spend-money-note');
+      const amt = Number(amtInput.value);
+      if (!amt || amt <= 0) return;
+
+      await addLogToCloud({
+        type: 'spend_money',
+        amount: amt,
+        currency: 'money',
+        qty: 1,
+        note: noteInput.value.trim() || 'Spent allowance',
+      });
+      amtInput.value = '';
+      noteInput.value = '';
+      document.getElementById('spend-money-warning').classList.add('hidden');
+      showToast(`Deducted ${formatMoney(amt)} from allowance.`, 'warn');
+    });
+
+    async function deductTime(mins, note) {
+      const m = Math.max(1, Math.round(Number(mins) || 0));
+      await addLogToCloud({
+        type: 'spend_time',
+        amount: m,
+        currency: 'time',
+        qty: m,
+        note: note || 'Free time used',
+      });
+      showToast(`Used ${formatMinsShort(m)} of free time.`, 'warn');
+    }
+
+    document.querySelectorAll('.quick-spend-time-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deductTime(btn.dataset.quickSpendTime, `Quick redeem (${btn.dataset.quickSpendTime}m)`);
+      });
+    });
+
+    document.getElementById('spend-time-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const minsInput = document.getElementById('spend-time-mins');
+      const noteInput = document.getElementById('spend-time-note');
+      if (!minsInput.value || Number(minsInput.value) <= 0) return;
+      await deductTime(minsInput.value, noteInput.value.trim());
+      minsInput.value = '';
+      noteInput.value = '';
+    });
+
+    function updateCountdownTimerUI() {
+      const secs = getLiveCountdownSeconds();
+      document.getElementById('freetime-countdown-display').textContent = formatMS(secs);
+      const btn = document.getElementById('countdown-start-stop-btn');
+
+      if (state.settings.countdownTimer.isRunning) {
+        btn.textContent = 'Running...';
+        btn.disabled = true;
+        if (secs <= 0) {
+          const usedMins = state.settings.countdownTimer.initialMinutes || 1;
+          state.settings.countdownTimer = { isRunning: false, remainingSeconds: 0, targetEndTs: null, initialMinutes: 0 };
+          persistSettingsToCloud();
+          deductTime(usedMins, `Free time countdown (${usedMins}m)`);
+        }
+      } else {
+        btn.textContent = 'Start Burn';
+        btn.disabled = false;
+      }
+    }
+
+    function startCountdownInterval() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      countdownInterval = setInterval(updateCountdownTimerUI, 500);
+    }
+
+    document.getElementById('countdown-start-stop-btn').addEventListener('click', () => {
+      const mins = Math.max(1, Number(document.getElementById('countdown-mins-input').value) || 15);
+      state.settings.countdownTimer = {
+        isRunning: true,
+        initialMinutes: mins,
+        remainingSeconds: mins * 60,
+        targetEndTs: Date.now() + mins * 60 * 1000,
+      };
+      persistSettingsToCloud();
+      startCountdownInterval();
+      updateCountdownTimerUI();
+      showToast(`Started ${mins}m free time countdown.`, 'info');
+    });
+
+    document.getElementById('countdown-reset-btn').addEventListener('click', () => {
+      state.settings.countdownTimer = { isRunning: false, remainingSeconds: 0, targetEndTs: null, initialMinutes: 0 };
+      persistSettingsToCloud();
+      updateCountdownTimerUI();
+    });
+
+    // =========================================================================
+    // 7. FILTER TABS & MODALS
+    // =========================================================================
+    document.querySelectorAll('.filter-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-tab-btn').forEach((b) => {
+          b.className = b.dataset.filter === currentFilter
+            ? 'filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-white transition cursor-pointer'
+            : 'filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 transition cursor-pointer';
+        });
+        renderLogs();
+      });
+    });
+
+    const authModal = document.getElementById('auth-modal');
+    const authErrorMsg = document.getElementById('auth-error-msg');
+    function openAuthModal() {
+      authErrorMsg.classList.add('hidden');
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
+    }
+    function closeAuthModal() {
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+    }
+    document.getElementById('close-auth-btn').addEventListener('click', closeAuthModal);
+    authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+
+    function showAuthError(msg) {
+      authErrorMsg.textContent = msg;
+      authErrorMsg.classList.remove('hidden');
+    }
+
+    document.getElementById('google-signin-btn').addEventListener('click', async () => {
+      if (!auth) return showAuthError('Add your firebaseConfig in index.html first.');
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        closeAuthModal();
+        showToast('Signed in with Google!', 'success');
+      } catch (err) {
+        showAuthError(err.message || 'Google sign-in failed.');
+      }
+    });
+
+    document.getElementById('email-auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!auth) return showAuthError('Add your firebaseConfig in index.html first.');
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-password').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        closeAuthModal();
+        showToast('Signed in!', 'success');
+      } catch (err) {
+        showAuthError(err.message || 'Sign-in failed.');
+      }
+    });
+
+    document.getElementById('email-signup-btn').addEventListener('click', async () => {
+      if (!auth) return showAuthError('Add your firebaseConfig in index.html first.');
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-password').value;
+      if (!email || pass.length < 6) return showAuthError('Enter a valid email and 6+ char password.');
+      try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+        closeAuthModal();
+        showToast('Account created & signed in!', 'success');
+      } catch (err) {
+        showAuthError(err.message || 'Account creation failed.');
+      }
+    });
+
+    document.getElementById('anon-signin-btn').addEventListener('click', async () => {
+      if (!auth) return closeAuthModal();
+      try {
+        await signInAnonymously(auth);
+        closeAuthModal();
+        showToast('Signed in as Guest!', 'info');
+      } catch (err) {
+        showAuthError(err.message || 'Guest sign-in failed.');
+      }
+    });
+
+    // Settings Modal
+    const settingsModal = document.getElementById('settings-modal');
+    document.getElementById('open-settings-btn').addEventListener('click', () => {
+      document.getElementById('setting-study-rate').value = state.settings.rupeesPerHourStudy;
+      document.getElementById('setting-study-mode').value = state.settings.studyMode;
+      document.getElementById('setting-dsa-rate').value = state.settings.rupeesPer2DSA;
+      document.getElementById('setting-video-rate').value = state.settings.minsPer2Videos;
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+    });
+    function closeSettings() {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+      awaitingResetConfirm = false;
+      document.getElementById('reset-confirm-hint').classList.add('hidden');
+    }
+    document.getElementById('close-settings-btn').addEventListener('click', closeSettings);
+    settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettings(); });
+
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      state.settings.rupeesPerHourStudy = Number(document.getElementById('setting-study-rate').value) || 0;
+      state.settings.studyMode = document.getElementById('setting-study-mode').value;
+      state.settings.rupeesPer2DSA = Number(document.getElementById('setting-dsa-rate').value) || 0;
+      state.settings.minsPer2Videos = Number(document.getElementById('setting-video-rate').value) || 0;
+      await persistSettingsToCloud();
+      render();
+      closeSettings();
+      showToast('Challenge rules saved!', 'success');
+    });
+
+    // Export / Import / Reset
+    document.getElementById('export-data-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rewardtrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exported!', 'success');
+    });
+
+    document.getElementById('import-data-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+          state.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(parsed.settings || {}) };
+          const incomingLogs = Array.isArray(parsed.logs) ? parsed.logs : [];
+          await persistSettingsToCloud();
+          if (currentUser && db) {
+            const batch = writeBatch(db);
+            incomingLogs.forEach((l) => {
+              const ref = doc(getUserLogsColRef(currentUser.uid));
+              const { id, ...clean } = l;
+              batch.set(ref, clean);
+            });
+            await batch.commit();
+          } else {
+            state.logs = incomingLogs;
+            saveLocalFallback();
+          }
+          render();
+          closeSettings();
+          showToast('Data imported successfully!', 'success');
+        } catch (err) {
+          showToast('Failed to import JSON file.', 'danger');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('reset-all-data-btn').addEventListener('click', async () => {
+      const hint = document.getElementById('reset-confirm-hint');
+      if (!awaitingResetConfirm) {
+        awaitingResetConfirm = true;
+        hint.classList.remove('hidden');
+        clearTimeout(resetConfirmTimeout);
+        resetConfirmTimeout = setTimeout(() => {
+          awaitingResetConfirm = false;
+          hint.classList.add('hidden');
+        }, 4000);
+        return;
+      }
+      state.settings = structuredClone(DEFAULT_SETTINGS);
+      if (currentUser && db) {
+        setSyncStatus('saving', 'Resetting...');
+        try {
+          const snap = await getDocs(getUserLogsColRef(currentUser.uid));
+          const batch = writeBatch(db);
+          snap.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+          await persistSettingsToCloud();
+        } catch (err) {
+          console.error('Reset error:', err);
+        }
+      } else {
+        state.logs = [];
+        saveLocalFallback();
+      }
+      render();
+      closeSettings();
+      showToast('All data has been reset.', 'danger');
+    });
+
+    document.getElementById('dismiss-config-banner').addEventListener('click', () => {
+      document.getElementById('config-warning-banner').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 8. BOOTSTRAP FIREBASE & APP
+    // =========================================================================
+    loadLocalFallback();
+    render();
+    if (state.settings.studyTimer.isRunning) startStudyInterval();
+    if (state.settings.countdownTimer.isRunning) startCountdownInterval();
+
+    if (isCloudConfigured) {
+      try {
+        firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          renderAuthArea(user);
+          if (user) {
+            subscribeToUserData(user.uid);
+          } else {
+            unsubscribeFromUserData();
+            setSyncStatus('signedout', 'Sign in to sync');
+          }
+        });
+      } catch (err) {
+        console.error('Firebase init failed:', err);
+        setSyncStatus('local', 'Local Mode');
+        document.getElementById('config-warning-banner').classList.remove('hidden');
+      }
+    } else {
+      setSyncStatus('local', 'Local Mode');
+      renderAuthArea(null);
+      document.getElementById('config-warning-banner').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
+
